@@ -1,7 +1,5 @@
 # How does model fit change feature explanations?
 
-![Concrete Strength decision trees at three fit levels with centered ICE, PDP, and ALE](./docs/figures/concrete_strength_tree.png)
-
 For iML Exercise 2, I wanted to see what happens to a feature explanation when the model is too simple, fits well, or starts fitting the training data too closely. I compared decision trees and neural networks on two datasets.
 
 ## What I trained
@@ -25,6 +23,8 @@ I used the same five validation splits for both families and picked the model wi
 ## Concrete Strength
 
 I predicted compressive strength in MPa and looked at **curing age**, with 28 days as the reference. I kept samples from the same mix together when splitting the data. The decision-tree result is at the top. [UCI dataset](https://archive.ics.uci.edu/dataset/165/concrete)
+
+![Concrete Strength decision trees at three fit levels with centered ICE, PDP, and ALE](./docs/figures/concrete_strength_tree.png)
 
 ![Concrete Strength neural networks at three fit levels with centered ICE, PDP, and ALE](./docs/figures/concrete_strength_mlp.png)
 
