@@ -22,14 +22,6 @@ For each dataset, I kept the architecture fixed and varied the L2 penalty `alpha
 
 I used the same five validation splits for both families and picked the model with the highest mean validation R² in each family as the good fit. A model with lower training and validation scores is an underfit candidate. A more flexible model that scores higher on training and lower on validation is an overfit candidate. I refit the selected models on the full development set and used a separate test set for the final scores and explanations.
 
-## How to read the figures
-
-Each image shows **underfit, good fit, and overfit** from left to right for one dataset and one model family. The curves show changes in the model’s **predictions** and share a zero at the chosen reference value.
-
-- **Gray, centered ICE (c-ICE).** Each line follows one mix or car. I subtracted its prediction at the reference value to show how much the prediction changes.
-- **Blue, centered PDP.** This averages the centered ICE curves across all test rows, including the rows whose gray curves aren’t shown.
-- **Orange, ALE.** I grouped nearby feature values into quantile bins. For rows in each bin, I compared predictions at its upper and lower edges, then averaged and accumulated those local changes. I shifted the curve to zero at the same reference as the other curves.
-
 ## Concrete Strength
 
 I predicted compressive strength in MPa and looked at **curing age**, with 28 days as the reference. I kept samples from the same mix together when splitting the data. The decision-tree result is at the top. [UCI dataset](https://archive.ics.uci.edu/dataset/165/concrete)
