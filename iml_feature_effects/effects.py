@@ -32,6 +32,42 @@ def feature_grid(x: pd.Series, resolution: int = 30) -> np.ndarray:
     return np.unique(np.quantile(x, np.linspace(0, 1, resolution)))
 
 
+def ice_predictions(model: BaseEstimator, X: pd.DataFrame, feature: str, grid: np.ndarray) -> np.ndarray:
+    """Return a matrix with one row per observation and one column per grid point."""
+    modified = pd.concat([X.assign(**{feature: value}) for value in grid], ignore_index=True)
+    return model.predict(modified).reshape(len(grid), len(X)).T
+
+
+def centered_ice(
+    model: BaseEstimator, X: pd.DataFrame, feature: str, grid: np.ndarray, reference: float
+) -> np.ndarray:
+    """Center each ICE curve at the prediction for the common feature reference value."""
+    predictions = ice_predictions(model, X, feature, np.append(grid, reference))
+    return predictions[:, :-1] - predictions[:, -1:]
+
+
+def centered_ale(
+    model: BaseEstimator, X: pd.DataFrame, feature: str, grid: np.ndarray, reference: float, *, bins: int = 10,
+) -> np.ndarray:
+    """Accumulate mean local prediction differences in quantile bins and anchor at the reference."""
+    values = X[feature].to_numpy()
+    edges = np.unique(np.quantile(values, np.linspace(0, 1, min(bins, len(X)) + 1)))
+    if len(edges) < 2:
+        return np.zeros_like(grid, dtype=float)
+    # Values on an interior cut point belong to the interval ending there.
+    indices = np.searchsorted(edges[1:-1], values, side="left")
+    lower = model.predict(X.assign(**{feature: edges[indices]}))
+    upper = model.predict(X.assign(**{feature: edges[indices + 1]}))
+    counts = np.bincount(indices, minlength=len(edges) - 1)
+    sums = np.bincount(indices, weights=upper - lower, minlength=len(edges) - 1)
+    # Repeated values can leave a quantile interval empty. Interpolate between supported edges.
+    supported = np.r_[True, counts > 0]
+    differences = sums[counts > 0] / counts[counts > 0]
+    accumulated = np.r_[0.0, np.cumsum(differences)]
+    knots = edges[supported]
+    return np.interp(grid, knots, accumulated) - np.interp(reference, knots, accumulated)
+
+
 class FeatureEffect(ABC):
     """Base class for a method that explains the effect of a single feature on a model's prediction."""
 

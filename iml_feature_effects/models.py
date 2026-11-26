@@ -14,9 +14,47 @@ import numpy as np
 from sklearn.base import BaseEstimator, RegressorMixin, clone
 from sklearn.compose import TransformedTargetRegressor
 from sklearn.exceptions import ConvergenceWarning
+from sklearn.impute import SimpleImputer
 from sklearn.neural_network import MLPRegressor
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
+from sklearn.tree import DecisionTreeRegressor
+
+TREE_DEPTHS = (1, 3, 6, None)
+# High to low regularization, from least to most flexible.
+MLP_PENALTIES = (1000.0, 10.0, 1.0, 0.01)
+
+
+def tree_candidates(seed: int) -> dict[str, BaseEstimator]:
+    """The four depth settings, ordered from shallowest to deepest."""
+    return {
+        str(depth) if depth is not None else "unrestricted": make_pipeline(
+            SimpleImputer(strategy="median"), DecisionTreeRegressor(max_depth=depth, random_state=seed)
+        )
+        for depth in TREE_DEPTHS
+    }
+
+
+def mlp_candidates(seed: int) -> dict[str, BaseEstimator]:
+    """A fixed MLP architecture with L2 penalties ordered from strongest to weakest."""
+    return {
+        f"alpha={alpha:g}": TransformedTargetRegressor(
+            regressor=make_pipeline(
+                SimpleImputer(strategy="median"),
+                StandardScaler(),
+                MLPRegressor(
+                    hidden_layer_sizes=(64, 64),
+                    activation="tanh",
+                    solver="lbfgs",
+                    alpha=alpha,
+                    max_iter=600,
+                    random_state=seed,
+                ),
+            ),
+            transformer=StandardScaler(),
+        )
+        for alpha in MLP_PENALTIES
+    }
 
 
 class SubsampledRegressor(RegressorMixin, BaseEstimator):

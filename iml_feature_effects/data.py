@@ -1,14 +1,11 @@
-"""Dataset loading.
-
-Every dataset is returned as a :class:`Dataset` with numeric, imputed features so that all
-models in :mod:`iml_feature_effects.models` can be fit on it directly. Add further loaders
-(e.g. other OpenML or Kaggle datasets) following the pattern of :func:`load_bike_sharing`.
-"""
+"""Load tabular regression datasets for the feature effects experiments."""
 
 from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
+from tempfile import NamedTemporaryFile
+from urllib.request import urlopen
 
 import pandas as pd
 from sklearn.datasets import fetch_openml
@@ -22,13 +19,15 @@ class Dataset:
     """A preprocessed tabular regression dataset.
 
     :param name: Human-readable dataset name, used in result tables and plots.
-    :param X: Numeric feature matrix without missing values.
+    :param X: Numeric feature matrix. Models handle missing values during fitting.
     :param y: Target vector.
+    :param groups: Rows that must stay together when splitting this dataset, if applicable.
     """
 
     name: str
     X: pd.DataFrame
     y: pd.Series
+    groups: pd.Series | None = None
 
     @property
     def feature_names(self) -> list[str]:
@@ -51,3 +50,37 @@ def load_bike_sharing(data_home: str | Path = DATA_HOME) -> Dataset:
     X = pd.get_dummies(bunch.data, drop_first=True, dtype=float)
     y = bunch.target.astype(float).rename("count")
     return Dataset(name="bike_sharing", X=X.astype(float), y=y)
+
+
+def _load_uci_csv(data_home: str | Path, filename: str, dataset_id: int) -> pd.DataFrame:
+    path = Path(data_home) / filename
+    if not path.is_file():
+        url = f"https://archive.ics.uci.edu/static/public/{dataset_id}/data.csv"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with urlopen(url, timeout=30) as response:
+            contents = response.read()
+        with NamedTemporaryFile(dir=path.parent, delete=False) as temporary:
+            temporary.write(contents)
+        try:
+            Path(temporary.name).replace(path)
+        finally:
+            Path(temporary.name).unlink(missing_ok=True)
+    return pd.read_csv(path)
+
+
+def load_concrete(data_home: str | Path = DATA_HOME) -> Dataset:
+    """Predict compressive strength in MPa, grouping samples with the same ingredients."""
+    data = _load_uci_csv(data_home, "concrete.csv", 165)
+    y = data.pop("Concrete compressive strength")
+    ingredients = data.columns.drop("Age").tolist()
+    return Dataset("Concrete Strength", data, y, data.groupby(ingredients, sort=False).ngroup())
+
+
+def load_auto_mpg(data_home: str | Path = DATA_HOME) -> Dataset:
+    """Predict city-cycle fuel economy using seven predictors, including nominal origin."""
+    data = _load_uci_csv(data_home, "auto_mpg.csv", 9)
+    y = data.pop("mpg")
+    X = data.drop(columns="car_name")
+    # UCI defines origin as a three-level category. Use its declared levels in every split.
+    X["origin"] = pd.Categorical(X["origin"], categories=[1, 2, 3])
+    return Dataset("Auto MPG", pd.get_dummies(X, columns=["origin"], dtype=float), y)
